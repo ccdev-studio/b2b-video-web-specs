@@ -1,0 +1,46 @@
+{
+  "saas_hero_16x9": {
+    "label": "SaaS Homepage Hero Loop (16:9)",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "default_sec": 12,
+    "target_mb": 10.0,
+    "audio_kbps": 128,
+    "safe_note": "Keep primary CTA/headline inside center 80%; always export +faststart with JPEG poster < 90 KB.",
+    "crf": 22
+  },
+  "linkedin_square_1x1": {
+    "label": "LinkedIn Sponsored Square (1:1)",
+    "width": 1080,
+    "height": 1080,
+    "fps": 30,
+    "default_sec": 35,
+    "target_mb": 18.0,
+    "audio_kbps": 128,
+    "safe_note": "Reserve bottom 18% free of captions/KPIs so mobile LinkedIn overlays never crop copy.",
+    "crf": 21
+  },
+  "vertical_feed_9x16": {
+    "label": "Mobile Vertical Feed (9:16)",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "default_sec": 30,
+    "target_mb": 20.0,
+    "audio_kbps": 128,
+    "safe_note": "Top 12% & bottom 20% hold platform UI; lock headlines at >= 34px inside middle safe zone.",
+    "crf": 21
+  },
+  "product_hunt_16x9": {
+    "label": "Product Hunt Gallery (16:9)",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "default_sec": 60,
+    "target_mb": 32.0,
+    "audio_kbps": 160,
+    "safe_note": "Hook on the concrete problem screen at 0.0s; show product payoff before 20s.",
+    "crf": 20
+  }
+}
