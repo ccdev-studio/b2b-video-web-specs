@@ -17,7 +17,7 @@ from pathlib import Path
 PRESETS_PATH = Path(__file__).with_name("presets.json")
 MAX_VIDEO_KBPS = 100000
 MIN_VIDEO_KBPS = 250
-SHELL_METACHARS_RE = re.compile(r"(?:[;&|`]|\$\(|<\(|>\(|\x00|\r|\n)")
+SHELL_METACHARS_RE = re.compile(r"(?:[;&|`<>]|\$\(|\x00|\r|\n)")
 SAFE_FFMPEG_PATHS = {
     "ffmpeg",
     "ffmpeg.exe",
@@ -41,6 +41,8 @@ BOOL_FLAGS = {
     "-re",
 }
 MOVFLAGS_RE = re.compile(r"^(?:\+[a-z0-9_]+)+$")
+VIDEO_CODEC_FLAG_RE = re.compile(r"^(?:-vcodec|-(?:c|codec)(?::v(?::\d+)?)?)$")
+PIX_FMT_FLAG_RE = re.compile(r"^-pix_fmt(?::v(?::\d+)?)?$")
 
 
 def calc_bitrate_budget(duration_sec: float, target_mb: float, audio_kbps: int = 128) -> dict:
@@ -90,11 +92,32 @@ def _parse_ffmpeg_tokens(cmd_text: str) -> tuple[bool, list[str], dict[str, str]
     if exe_raw.lower() not in SAFE_FFMPEG_PATHS:
         return False, [], {}, []
 
-    flags: dict[str, str] = {}
-    positionals: list[str] = []
+    # First pass: locate the last `-i <input>` pair so output encoding flags must follow all inputs.
+    last_input_end = -1
     has_input = False
     i = 1
     n = len(tokens)
+    while i < n:
+        low = tokens[i].lower()
+        if low.startswith("-") and low != "-":
+            if low in BOOL_FLAGS:
+                i += 1
+                continue
+            if i + 1 >= n:
+                return False, tokens, {}, []
+            if low == "-i":
+                has_input = True
+                last_input_end = i + 2
+            i += 2
+        else:
+            i += 1
+
+    if not has_input:
+        return False, tokens, {}, []
+
+    flags: dict[str, str] = {}
+    positionals: list[str] = []
+    i = last_input_end
     while i < n:
         tok = tokens[i]
         low = tok.lower()
@@ -106,11 +129,9 @@ def _parse_ffmpeg_tokens(cmd_text: str) -> tuple[bool, list[str], dict[str, str]
             if i + 1 >= n:
                 return False, tokens, flags, positionals
             val = tokens[i + 1].lower()
-            if low == "-i":
-                has_input = True
-            elif low in ("-c:v", "-vcodec", "-codec:v"):
+            if VIDEO_CODEC_FLAG_RE.fullmatch(low):
                 flags["video_codec"] = val
-            elif low == "-pix_fmt":
+            elif PIX_FMT_FLAG_RE.fullmatch(low):
                 flags["pix_fmt"] = val
             elif low == "-colorspace":
                 flags["colorspace"] = val
@@ -125,8 +146,6 @@ def _parse_ffmpeg_tokens(cmd_text: str) -> tuple[bool, list[str], dict[str, str]
             positionals.append(tok)
             i += 1
 
-    if not has_input:
-        return False, tokens, flags, positionals
     return True, tokens, flags, positionals
 
 
@@ -178,6 +197,12 @@ def run_self_test() -> int:
     for bypass in (
         "ffmpeg -i a.mov -metadata -c:v libx264 -metadata -pix_fmt yuv420p -metadata -colorspace bt709 -metadata -movflags +faststart out.mp4",
         "ffmpeg -i a.mov -c:v libx264 -c:v libx265 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart out.mp4",
+        "ffmpeg -i a.mov -c:v libx264 -c:v:0 libx265 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart out.mp4",
+        "ffmpeg -i a.mov -c:v libx264 -c copy -pix_fmt yuv420p -colorspace bt709 -movflags +faststart out.mp4",
+        "ffmpeg -i a.mov -c:v libx264 -codec libx265 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart out.mp4",
+        "ffmpeg -c:v libx264 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart -i a.mov out.mp4",
+        "ffmpeg -i a.mov -c:v libx264 -pix_fmt yuv420p -pix_fmt:v yuv444p -colorspace bt709 -movflags +faststart out.mp4",
+        "ffmpeg -i a.mov -c:v libx264 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart out.mp4 > /tmp/x",
         "ffmpeg -i a.mov -c:v libx264 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart_fake out.mp4",
         "ffmpeg -i a.mov -c:v libx264 -pix_fmt yuv420p -colorspace bt709 -movflags not+faststart out.mp4",
         "ffmpeg -i <(cat a.mov) -c:v libx264 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart out.mp4",
