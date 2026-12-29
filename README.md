@@ -5,6 +5,7 @@ Zero-dependency MIT Python CLI for calculating B2B web video bitrate budgets and
 ```bash
 python3 b2b_video_specs.py --preset saas_hero_16x9
 python3 b2b_video_specs.py --self-test
+python3 -m unittest discover -s tests -v
 ```
 
 - Interactive Web Tool: https://ccdev-studio.github.io/
